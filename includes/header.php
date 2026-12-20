@@ -91,12 +91,6 @@ $topAvatarUrl = (!empty($loggedInUser['profile_picture']) && is_file(__DIR__ . '
                                     <span class="top-brand-icon"><i class="bi bi-book-half" aria-hidden="true"></i></span>
                                     <span class="top-brand-text"><span class="brand-edu">Edu</span><span class="brand-notes">Notes</span> <small>Portal</small></span>
                                 </a>
-                                <nav class="top-nav-links" aria-label="Lecturer navigation">
-                                    <a href="<?= e($basePath) ?>/lecturer/dashboard.php" class="top-nav-link <?= is_active_page('lecturer/dashboard.php') ?>">Dashboard</a>
-                                    <a href="<?= e($basePath) ?>/lecturer/notes.php" class="top-nav-link <?= is_active_page('lecturer/notes.php') ?>">Lecture Notes</a>
-                                    <a href="<?= e($basePath) ?>/profile.php" class="top-nav-link <?= is_active_page('profile.php') ?>">My Profile</a>
-                                    <a href="<?= e($basePath) ?>/profile.php#securityCard" class="top-nav-link" id="topSecurityLink">Security</a>
-                                </nav>
                             <?php endif; ?>
 
                             <!-- Pill Search Input -->
