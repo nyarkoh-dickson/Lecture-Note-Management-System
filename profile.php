@@ -8,6 +8,7 @@ require_once __DIR__ . '/config/helpers.php';
 require_role(['admin', 'lecturer', 'student']);
 
 $pageTitle = "My Profile - EduNotes Portal";
+$extraCss  = ['assets/css/profile.css', 'assets/css/lecturer-profile.css'];
 $extraCss  = ['assets/css/profile.css'];
 $userId    = (int) $_SESSION['user_id'];
 
@@ -143,6 +144,30 @@ function validate_address_input(array $input): array
     }
 
     return $errors;
+}
+
+/**
+ * Map an existing activity-log action to a consistent outline icon.
+ */
+function lecturer_activity_icon(string $action): string
+{
+    $action = strtolower($action);
+    if (strpos($action, 'login') !== false || strpos($action, 'logout') !== false || strpos($action, 'timeout') !== false) {
+        return 'bi-box-arrow-in-right';
+    }
+    if (strpos($action, 'photo') !== false) {
+        return 'bi-image';
+    }
+    if (strpos($action, 'password') !== false) {
+        return 'bi-shield-lock';
+    }
+    if (strpos($action, 'note') !== false) {
+        return 'bi-file-earmark-pdf';
+    }
+    if (strpos($action, 'course') !== false) {
+        return 'bi-journal-bookmark';
+    }
+    return 'bi-pencil-square';
 }
 
 // Handle POST submissions
@@ -476,6 +501,46 @@ $logsStmt = $pdo->prepare("
 $logsStmt->execute([':uid' => $userId]);
 $myLogs = $logsStmt->fetchAll();
 
+// Lecturer-only metadata for the redesigned lecturer profile view.
+// Everything below is read from the existing tables — no static/demo data.
+$isLecturerProfile = (($_SESSION['user_role'] ?? '') === 'lecturer') && (($user['role'] ?? '') === 'lecturer');
+$lecturerCourses   = [];
+$lecturerNotesCount = 0;
+$lecturerActiveDays = 0;
+
+if ($isLecturerProfile) {
+    $lcStmt = $pdo->prepare("
+        SELECT c.id, c.course_code, c.course_name,
+               (SELECT COUNT(*) FROM lecture_notes n
+                 WHERE n.course_id = c.id AND n.lecturer_id = :note_uid) AS notes_count
+        FROM lecturer_courses lc
+        JOIN courses c ON lc.course_id = c.id
+        WHERE lc.lecturer_id = :uid
+        ORDER BY c.course_code ASC
+    ");
+    $lcStmt->execute([':uid' => $userId, ':note_uid' => $userId]);
+    $lecturerCourses = $lcStmt->fetchAll();
+
+    $lnStmt = $pdo->prepare("SELECT COUNT(*) FROM lecture_notes WHERE lecturer_id = :uid");
+    $lnStmt->execute([':uid' => $userId]);
+    $lecturerNotesCount = (int) $lnStmt->fetchColumn();
+
+    $laStmt = $pdo->prepare("SELECT COUNT(DISTINCT DATE(created_at)) FROM activity_logs WHERE user_id = :uid");
+    $laStmt->execute([':uid' => $userId]);
+    $lecturerActiveDays = (int) $laStmt->fetchColumn();
+}
+
+$lecturerStaffId = 'LEC-' . str_pad((string) (int) $userId, 4, '0', STR_PAD_LEFT);
+$memberSinceFull = !empty($user['created_at']) ? date('M d, Y', strtotime((string) $user['created_at'])) : 'N/A';
+
+// Selected tab (deep-linkable and safe from validation redirects)
+$validTabs = ['overview', 'courses', 'edit', 'activity'];
+$requestedTab = strtolower((string) ($_GET['tab'] ?? ''));
+$activeTab = in_array($requestedTab, $validTabs, true) ? $requestedTab : 'overview';
+if ($activeEditSection !== '') {
+    $activeTab = 'edit';
+}
+
 // Student-only metadata for the redesigned student profile view
 $isStudentProfile = (($_SESSION['user_role'] ?? '') === 'student');
 $studentCourses = [];
@@ -502,7 +567,265 @@ $dashboardPath = match ($user['role'] ?? '') {
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<?php if ($isStudentProfile): ?>
+<?php if ($isLecturerProfile): ?>
+<?php
+    $courseCount   = count($lecturerCourses);
+    $courseSummary = $courseCount > 0
+        ? implode(', ', array_column($lecturerCourses, 'course_code'))
+        : 'No courses assigned';
+?>
+<div class="lecturer-profile" id="lecturerProfile" data-active-tab="<?= e($activeTab) ?>">
+
+    <!-- Page heading + member-since information -->
+    <div class="lp-page-head">
+        <nav aria-label="breadcrumb" class="lp-breadcrumb">
+            <a href="<?= e(BASE_URL) ?>/lecturer/dashboard.php">Dashboard</a>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            <span>My Profile</span>
+        </nav>
+        <div class="lp-head-row">
+            <div>
+                <p class="lp-eyebrow">Faculty Workspace</p>
+                <h1 class="lp-page-title">My Profile</h1>
+            </div>
+            <div class="lp-member-since">
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                <span>Member since <?= e($memberSinceFull) ?></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile header: banner + overlapping avatar -->
+    <section class="lp-card lp-profile-card" aria-label="Lecturer profile summary">
+        <div class="lp-banner">
+            <span class="lp-banner-label"><i class="bi bi-mortarboard" aria-hidden="true"></i> Faculty Profile</span>
+            <span class="lp-banner-code"><?= e($lecturerStaffId) ?></span>
+        </div>
+        <div class="lp-profile-body">
+            <div class="lp-avatar-wrap">
+                <?php if ($hasAvatar): ?>
+                    <img src="<?= e($avatarUrl) ?>" alt="<?= e($displayName) ?>" class="lp-avatar-img">
+                <?php else: ?>
+                    <div class="lp-avatar-initials"><?= e($initials) ?></div>
+                <?php endif; ?>
+            </div>
+
+            <div class="lp-profile-identity">
+                <h2><?= e($displayName) ?></h2>
+                <span class="lp-role-badge"><i class="bi bi-patch-check-fill" aria-hidden="true"></i><?= e($roleDisplay) ?></span>
+                <div class="lp-profile-meta">
+                    <span><i class="bi bi-envelope" aria-hidden="true"></i><?= e($user['email'] ?? '') ?></span>
+                    <span><i class="bi bi-journal-bookmark" aria-hidden="true"></i><?= $courseCount ?> Assigned Course<?= $courseCount === 1 ? '' : 's' ?></span>
+                </div>
+            </div>
+
+            <button type="button" class="lp-btn-orange lp-edit-profile" data-lp-tab="edit">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> Edit Profile
+            </button>
+        </div>
+    </section>
+
+    <!-- Profile navigation tabs -->
+    <div class="lp-tabs" role="tablist" aria-label="Profile sections">
+        <button type="button" role="tab" class="lp-tab-btn" data-lp-tab="overview" aria-selected="false"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Overview</button>
+        <button type="button" role="tab" class="lp-tab-btn" data-lp-tab="courses" aria-selected="false"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Courses</button>
+        <button type="button" role="tab" class="lp-tab-btn" data-lp-tab="edit" aria-selected="false"><i class="bi bi-person-gear" aria-hidden="true"></i> Edit Account</button>
+        <button type="button" role="tab" class="lp-tab-btn" data-lp-tab="activity" aria-selected="false"><i class="bi bi-clock-history" aria-hidden="true"></i> Activity Log</button>
+    </div>
+
+    <!-- ==================== OVERVIEW ==================== -->
+    <section class="lp-tab-panel" id="lp-tab-overview" role="tabpanel" aria-label="Overview">
+        <div class="lp-grid">
+
+            <div class="lp-column">
+                <!-- Academic & Personal Details -->
+                <section class="lp-card lp-section-card">
+                    <div class="lp-section-head">
+                        <h3 class="lp-section-title"><i class="bi bi-person-vcard" aria-hidden="true"></i> Academic &amp; Personal Details</h3>
+                    </div>
+                    <div class="lp-info-grid">
+                        <div class="lp-info-tile">
+                            <span class="lp-info-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                            <span class="lp-info-label">Staff ID</span>
+                            <span class="lp-info-value lp-mono"><?= e($lecturerStaffId) ?></span>
+                        </div>
+                        <div class="lp-info-tile">
+                            <span class="lp-info-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
+                            <span class="lp-info-label">Department</span>
+                            <span class="lp-info-value"><?= !empty($user['department']) ? e($user['department']) : 'Not set' ?></span>
+                        </div>
+                        <div class="lp-info-tile">
+                            <span class="lp-info-icon"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
+                            <span class="lp-info-label">Academic Rank</span>
+                            <span class="lp-info-value"><?= e($roleDisplay) ?></span>
+                        </div>
+                        <div class="lp-info-tile">
+                            <span class="lp-info-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
+                            <span class="lp-info-label">Account Created</span>
+                            <span class="lp-info-value"><?= e($memberSinceFull) ?></span>
+                        </div>
+                        <div class="lp-info-tile lp-info-wide">
+                            <span class="lp-info-icon"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></span>
+                            <span class="lp-info-label">Assigned Courses</span>
+                            <span class="lp-info-value"><?= e($courseSummary) ?></span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Academic Statistics -->
+                <section class="lp-card lp-section-card">
+                    <div class="lp-section-head">
+                        <h3 class="lp-section-title"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Academic Statistics</h3>
+                        <span class="lp-section-note">Live from your account</span>
+                    </div>
+                    <div class="lp-stat-grid">
+                        <div class="lp-stat-box">
+                            <span class="lp-stat-icon is-green"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></span>
+                            <span class="lp-stat-value"><?= $courseCount ?></span>
+                            <span class="lp-stat-label">Total Assigned Courses</span>
+                        </div>
+                        <div class="lp-stat-box">
+                            <span class="lp-stat-icon is-orange"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></span>
+                            <span class="lp-stat-value"><?= $lecturerNotesCount ?></span>
+                            <span class="lp-stat-label">Lecture Notes Uploaded</span>
+                        </div>
+                        <div class="lp-stat-box">
+                            <span class="lp-stat-icon is-neutral"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span>
+                            <span class="lp-stat-value"><?= $lecturerActiveDays ?></span>
+                            <span class="lp-stat-label">Active Days</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="lp-column">
+                <!-- Quick Photo Upload -->
+                <section class="lp-card lp-section-card">
+                    <div class="lp-section-head">
+                        <h3 class="lp-section-title"><i class="bi bi-image" aria-hidden="true"></i> Quick Photo Upload</h3>
+                    </div>
+                    <form action="<?= e(BASE_URL) ?>/profile.php" method="POST" enctype="multipart/form-data" id="lpPhotoForm">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action_type" value="update_avatar">
+                        <label class="lp-dropzone" id="lpDropzone" for="lpPhotoInput">
+                            <span class="lp-drop-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                            <span class="lp-drop-title">Drag &amp; drop your photo here or <span class="lp-browse">Browse files</span></span>
+                            <span class="lp-drop-hint">JPG, PNG, GIF or WEBP &middot; Maximum 2MB</span>
+                            <input type="file" id="lpPhotoInput" name="profile_pic" accept="image/jpeg,image/png,image/gif,image/webp" class="visually-hidden">
+                        </label>
+                        <div class="lp-file-preview" id="lpFilePreview" hidden>
+                            <img src="" alt="Selected profile photo preview" id="lpPreviewImage">
+                            <div class="lp-file-meta">
+                                <span id="lpFileName"></span>
+                                <button type="button" class="lp-clear-file" id="lpClearFile" aria-label="Remove selected photo"><i class="bi bi-x" aria-hidden="true"></i></button>
+                            </div>
+                        </div>
+                        <?php if (!empty($fieldErrors['avatar']['profile_pic'])): ?>
+                            <div class="lp-inline-error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> <?= e($fieldErrors['avatar']['profile_pic']) ?></div>
+                        <?php endif; ?>
+                        <div class="lp-inline-error d-none" id="lpClientPhotoError"></div>
+                        <button type="submit" class="lp-btn-forest lp-upload-btn" id="lpUploadBtn" disabled>
+                            <i class="bi bi-upload" aria-hidden="true"></i> Upload Photo
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Recent Activity -->
+                <section class="lp-card lp-section-card">
+                    <div class="lp-section-head">
+                        <h3 class="lp-section-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Activity</h3>
+                        <button type="button" class="lp-text-link" data-lp-tab="activity">View all</button>
+                    </div>
+                    <?php if (count($myLogs) > 0): ?>
+                        <div class="lp-timeline">
+                            <?php foreach (array_slice($myLogs, 0, 5) as $log): ?>
+                                <div class="lp-timeline-item">
+                                    <span class="lp-timeline-icon"><i class="bi <?= e(lecturer_activity_icon($log['action'])) ?>" aria-hidden="true"></i></span>
+                                    <div class="lp-timeline-content">
+                                        <div class="lp-timeline-top">
+                                            <span class="lp-timeline-action"><?= e($log['action']) ?></span>
+                                            <time><?= e(date('M d, H:i', strtotime((string) $log['created_at']))) ?></time>
+                                        </div>
+                                        <p><?= e($log['details']) ?></p>
+                                        <span class="lp-timeline-device"><i class="bi bi-laptop" aria-hidden="true"></i> Web Portal &middot; <?= e($log['ip_address']) ?></span>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <div class="lp-empty"><i class="bi bi-clock-history" aria-hidden="true"></i><span>No activity recorded yet.</span></div>
+                    <?php endif; ?>
+                </section>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== COURSES ==================== -->
+    <section class="lp-tab-panel" id="lp-tab-courses" role="tabpanel" aria-label="Courses" hidden>
+        <div class="lp-card lp-section-card">
+            <div class="lp-section-head">
+                <h3 class="lp-section-title"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Assigned Courses</h3>
+                <span class="lp-section-note"><?= $courseCount ?> course<?= $courseCount === 1 ? '' : 's' ?></span>
+            </div>
+            <?php if ($courseCount > 0): ?>
+                <div class="lp-course-list">
+                    <?php foreach ($lecturerCourses as $course): ?>
+                        <div class="lp-course-item">
+                            <span class="lp-course-icon"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
+                            <div class="lp-course-info">
+                                <span class="lp-course-code"><?= e($course['course_code']) ?></span>
+                                <span class="lp-course-name"><?= e($course['course_name']) ?></span>
+                            </div>
+                            <span class="lp-course-count"><?= (int) $course['notes_count'] ?> note<?= (int) $course['notes_count'] === 1 ? '' : 's' ?></span>
+                            <a class="lp-btn-outline" href="<?= e(BASE_URL) ?>/lecturer/notes.php?course_id=<?= (int) $course['id'] ?>">
+                                <i class="bi bi-folder2-open" aria-hidden="true"></i> Manage Notes
+                            </a>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <div class="lp-empty"><i class="bi bi-journal-x" aria-hidden="true"></i><span>You are not assigned to any courses yet.</span></div>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <!-- ==================== EDIT ACCOUNT (existing forms, reused) ==================== -->
+    <section class="lp-tab-panel lp-edit-panel" id="lp-tab-edit" role="tabpanel" aria-label="Edit Account" hidden>
+        <div class="lp-stack">
+            <?php require __DIR__ . '/includes/profile_account_forms.php'; ?>
+        </div>
+    </section>
+
+    <!-- ==================== ACTIVITY LOG ==================== -->
+    <section class="lp-tab-panel" id="lp-tab-activity" role="tabpanel" aria-label="Activity Log" hidden>
+        <div class="lp-card lp-section-card">
+            <div class="lp-section-head">
+                <h3 class="lp-section-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Activity Log</h3>
+                <span class="lp-section-note"><?= count($myLogs) ?> recent events</span>
+            </div>
+            <?php if (count($myLogs) > 0): ?>
+                <div class="lp-timeline lp-timeline-full">
+                    <?php foreach ($myLogs as $log): ?>
+                        <div class="lp-timeline-item">
+                            <span class="lp-timeline-icon"><i class="bi <?= e(lecturer_activity_icon($log['action'])) ?>" aria-hidden="true"></i></span>
+                            <div class="lp-timeline-content">
+                                <div class="lp-timeline-top">
+                                    <span class="lp-timeline-action"><?= e($log['action']) ?></span>
+                                    <time><?= e(date('M d, Y · H:i', strtotime((string) $log['created_at']))) ?></time>
+                                </div>
+                                <p><?= e($log['details']) ?></p>
+                                <span class="lp-timeline-device"><i class="bi bi-laptop" aria-hidden="true"></i> Web Portal &middot; <?= e($log['ip_address']) ?></span>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <div class="lp-empty"><i class="bi bi-clock-history" aria-hidden="true"></i><span>No activity recorded yet.</span></div>
+            <?php endif; ?>
+        </div>
+    </section>
+</div>
+<?php elseif ($isStudentProfile): ?>
     <?php
     $hasProfilePic = !empty($user['profile_picture']) && file_exists(__DIR__ . '/uploads/profiles/' . $user['profile_picture']);
     $courseSummary = count($studentCourses) > 0
@@ -741,6 +1064,64 @@ require_once __DIR__ . '/includes/header.php';
                         <button type="button" class="pf-avatar-cam-btn" id="avatarTriggerBtn" title="Change profile photo" aria-label="Change profile photo">
                             <i class="bi bi-camera-fill" aria-hidden="true"></i>
                         </button>
+                    </div>
+
+                    <div class="pf-identity-text">
+                        <h2><?= e($displayName) ?></h2>
+                        <p class="pf-identity-role"><?= e($roleDisplay) ?></p>
+                        <p class="pf-identity-location">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            <span><?= e($summarySubtitle) ?></span>
+                        </p>
+                    </div>
+                </div>
+
+                <div>
+                    <button type="button" class="pf-btn-outline" id="changePhotoBtn">
+                        <i class="bi bi-upload" aria-hidden="true"></i>
+                        <span>Change Photo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inline Avatar Preview & Save Bar -->
+            <div class="pf-avatar-upload-bar" id="avatarUploadBar">
+                <div class="pf-avatar-file-meta">
+                    <i class="bi bi-image" aria-hidden="true"></i>
+                    <span id="avatarFileLabel">No file selected</span>
+                    <span class="pf-field-hint">(JPG, PNG, GIF, WEBP · Max 2MB)</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="pf-btn-outline" id="avatarCancelBtn">Cancel</button>
+                    <button type="submit" class="pf-btn-forest" id="avatarSaveBtn">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                        <span>Save Photo</span>
+                    </button>
+                </div>
+            </div>
+
+            <?php if (!empty($fieldErrors['avatar']['profile_pic'])): ?>
+                <div class="pf-field-error mt-2">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span><?= e($fieldErrors['avatar']['profile_pic']) ?></span>
+                </div>
+            <?php endif; ?>
+            <div class="pf-field-error mt-2 d-none" id="avatarClientError"></div>
+        </form>
+    </section>
+
+        <?php require __DIR__ . '/includes/profile_account_forms.php'; ?>
+
+        <!-- Right Card: Recent Account Activity -->
+        <section class="pf-card" id="activityCard" data-search-keywords="recent account activity logs audit history login ip">
+            <div class="pf-card-header">
+                <h2 class="pf-card-title">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    <span>Recent Account Activity</span>
+                </h2>
+                <span class="pf-activity-count"><?= count($myLogs) ?> recent</span>
+            </div>
+
                     </div>
 
                     <div class="pf-identity-text">
@@ -1544,4 +1925,179 @@ require_once __DIR__ . '/includes/header.php';
 })();
 </script>
 
+<?php if ($isLecturerProfile): ?>
+<script>
+(function () {
+    'use strict';
+
+    var root = document.getElementById('lecturerProfile');
+    if (!root) return;
+
+    // ---- Profile tabs -------------------------------------------------
+    var buttons = Array.prototype.slice.call(root.querySelectorAll('.lp-tab-btn'));
+    var panels = {
+        overview: document.getElementById('lp-tab-overview'),
+        courses: document.getElementById('lp-tab-courses'),
+        edit: document.getElementById('lp-tab-edit'),
+        activity: document.getElementById('lp-tab-activity')
+    };
+
+    var securityLink = document.getElementById('topSecurityLink');
+    var profileLink = root.ownerDocument.querySelector('.top-nav-link[href$="/profile.php"]');
+
+    function syncTopNav(tab) {
+        if (profileLink) profileLink.classList.toggle('active', tab !== 'security');
+        if (securityLink) securityLink.classList.toggle('active', tab === 'security');
+    }
+
+    function activateTab(tab, updateUrl) {
+        if (!Object.prototype.hasOwnProperty.call(panels, tab)) tab = 'overview';
+        var navTab = tab === 'edit' && window.location.hash === '#securityCard' ? 'security' : tab;
+        syncTopNav(navTab);
+        buttons.forEach(function (btn) {
+            var active = btn.getAttribute('data-lp-tab') === tab;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        Object.keys(panels).forEach(function (key) {
+            if (panels[key]) panels[key].hidden = key !== tab;
+        });
+        if (updateUrl) {
+            try {
+                var url = new URL(window.location.href);
+                url.searchParams.set('tab', tab);
+                window.history.replaceState(null, '', url.toString());
+            } catch (err) {
+                /* History updates are optional. */
+            }
+        }
+    }
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            activateTab(btn.getAttribute('data-lp-tab'), true);
+        });
+    });
+
+    if (securityLink) {
+        securityLink.addEventListener('click', function () {
+            activateTab('edit', true);
+            syncTopNav('security');
+            window.setTimeout(function () {
+                var target = document.getElementById('securityCard');
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 80);
+        });
+    }
+
+    root.querySelectorAll('[data-lp-tab]').forEach(function (trigger) {
+        if (trigger.classList.contains('lp-tab-btn')) return;
+        trigger.addEventListener('click', function () {
+            activateTab(trigger.getAttribute('data-lp-tab'), true);
+            root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+
+    var initialTab = root.getAttribute('data-active-tab') || 'overview';
+    var hash = window.location.hash;
+    if (hash === '#securityCard' || hash === '#edit-account-card') initialTab = 'edit';
+    activateTab(initialTab, false);
+
+    if ((hash === '#securityCard' || hash === '#edit-account-card') && document.querySelector(hash)) {
+        window.setTimeout(function () {
+            var target = document.querySelector(hash);
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 80);
+    }
+
+    // ---- Quick photo upload (drag & drop + preview) -------------------
+    var form = document.getElementById('lpPhotoForm');
+    if (!form) return;
+
+    var dropzone = document.getElementById('lpDropzone');
+    var input = document.getElementById('lpPhotoInput');
+    var preview = document.getElementById('lpFilePreview');
+    var previewImage = document.getElementById('lpPreviewImage');
+    var fileName = document.getElementById('lpFileName');
+    var clearBtn = document.getElementById('lpClearFile');
+    var uploadBtn = document.getElementById('lpUploadBtn');
+    var clientError = document.getElementById('lpClientPhotoError');
+    var allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    var maxBytes = 2 * 1024 * 1024;
+    var objectUrl = null;
+
+    function showError(message) {
+        if (!clientError) return;
+        clientError.textContent = message;
+        clientError.classList.remove('d-none');
+    }
+
+    function resetFile() {
+        if (input) input.value = '';
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+        }
+        if (preview) preview.hidden = true;
+        if (uploadBtn) uploadBtn.disabled = true;
+        if (dropzone) dropzone.classList.remove('is-dragover');
+        if (clientError) {
+            clientError.textContent = '';
+            clientError.classList.add('d-none');
+        }
+    }
+
+    function acceptFile(file) {
+        if (!file) return;
+        resetFile();
+        if (allowedTypes.indexOf(file.type) === -1) {
+            showError('Invalid format. Please choose a JPG, PNG, GIF or WEBP image.');
+            return;
+        }
+        if (file.size > maxBytes) {
+            showError('Image exceeds the 2MB size limit.');
+            return;
+        }
+        objectUrl = URL.createObjectURL(file);
+        if (previewImage) previewImage.src = objectUrl;
+        if (fileName) fileName.textContent = file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
+        if (preview) preview.hidden = false;
+        if (uploadBtn) uploadBtn.disabled = false;
+    }
+
+    if (input) {
+        input.addEventListener('change', function () {
+            acceptFile(input.files && input.files[0]);
+        });
+    }
+
+    if (dropzone) {
+        ['dragenter', 'dragover'].forEach(function (eventName) {
+            dropzone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                dropzone.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (eventName) {
+            dropzone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                dropzone.classList.remove('is-dragover');
+            });
+        });
+        dropzone.addEventListener('drop', function (event) {
+            var files = event.dataTransfer && event.dataTransfer.files;
+            if (files && files.length) {
+                acceptFile(files[0]);
+            }
+        });
+    }
+
+    if (clearBtn) clearBtn.addEventListener('click', resetFile);
+})();
+</script>
+<?php endif; ?>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
