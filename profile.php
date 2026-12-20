@@ -9,7 +9,6 @@ require_role(['admin', 'lecturer', 'student']);
 
 $pageTitle = "My Profile - EduNotes Portal";
 $extraCss  = ['assets/css/profile.css', 'assets/css/lecturer-profile.css'];
-$extraCss  = ['assets/css/profile.css'];
 $userId    = (int) $_SESSION['user_id'];
 
 $fieldErrors = [

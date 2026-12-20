@@ -158,14 +158,6 @@ $topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search
                                 <i class="bi bi-moon-stars" id="theme-toggle-icon"></i>
                             </button>
 
-
-                        <div class="top-navbar-right">
-                            <!-- Hidden checkbox kept for main.js compatibility + visual button -->
-                            <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
-                            <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
-                                <i class="bi bi-moon-stars" id="theme-toggle-icon"></i>
-                            </button>
-
                             <!-- Quick Account / Notifications Dropdown -->
                             <div class="dropdown">
                                 <button type="button" class="top-icon-btn position-relative" id="profileDropdown"
