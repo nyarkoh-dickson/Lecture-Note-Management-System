@@ -88,33 +88,6 @@ $topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search
                                 <i class="bi bi-list fs-5"></i>
                             </button>
 
-                            <?php if ($isLecturerTopNav): ?>
-                                <a href="<?= e($basePath) ?>/index.php" class="top-brand" aria-label="EduNotes Portal home">
-                                    <span class="top-brand-icon"><i class="bi bi-book-half" aria-hidden="true"></i></span>
-                                    <span class="top-brand-text"><span class="brand-edu">Edu</span><span class="brand-notes">Notes</span> <small>Portal</small></span>
-                                </a>
-                            <?php endif; ?>
-
-                            <!-- Pill Search Input -->
-                            <?php if ($topSearchAction !== ''): ?>
-                                <form action="<?= e($topSearchAction) ?>" method="GET" class="top-search-wrap">
-                                    <input type="search" name="search" id="global-search-input" class="top-search-input"
-                                           placeholder="<?= e($topSearchPlaceholder) ?>"
-                                           value="<?= e($_GET['search'] ?? '') ?>" autocomplete="off">
-                                    <button type="submit" class="top-search-btn" aria-label="Search">
-                                        <i class="bi bi-search"></i>
-                                    </button>
-                                </form>
-                            <?php else: ?>
-                                <div class="top-search-wrap">
-                                    <input type="search" id="global-search-input" class="top-search-input"
-                                           placeholder="<?= e($topSearchPlaceholder) ?>" autocomplete="off">
-                                    <span class="top-search-btn" aria-hidden="true">
-                                        <i class="bi bi-search"></i>
-                                    </span>
-                                </div>
-                            <?php endif; ?>
-
                             <!-- Pill Search Input -->
                             <?php if ($topSearchAction !== ''): ?>
                                 <form action="<?= e($topSearchAction) ?>" method="GET" class="top-search-wrap">
@@ -152,14 +125,6 @@ $topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search
                                 </a>
                             <?php endif; ?>
 
-                            <!-- Hidden checkbox kept for main.js compatibility + visual button -->
-                            <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
-                            <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
-                                <i class="bi bi-moon-stars" id="theme-toggle-icon"></i>
-                            </button>
-
-
-                        <div class="top-navbar-right">
                             <!-- Hidden checkbox kept for main.js compatibility + visual button -->
                             <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
                             <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
