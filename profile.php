@@ -9,7 +9,6 @@ require_role(['admin', 'lecturer', 'student']);
 
 $pageTitle = "My Profile - EduNotes Portal";
 $extraCss  = ['assets/css/profile.css', 'assets/css/lecturer-profile.css'];
-$extraCss  = ['assets/css/profile.css'];
 $userId    = (int) $_SESSION['user_id'];
 
 $fieldErrors = [
@@ -1064,64 +1063,6 @@ require_once __DIR__ . '/includes/header.php';
                         <button type="button" class="pf-avatar-cam-btn" id="avatarTriggerBtn" title="Change profile photo" aria-label="Change profile photo">
                             <i class="bi bi-camera-fill" aria-hidden="true"></i>
                         </button>
-                    </div>
-
-                    <div class="pf-identity-text">
-                        <h2><?= e($displayName) ?></h2>
-                        <p class="pf-identity-role"><?= e($roleDisplay) ?></p>
-                        <p class="pf-identity-location">
-                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                            <span><?= e($summarySubtitle) ?></span>
-                        </p>
-                    </div>
-                </div>
-
-                <div>
-                    <button type="button" class="pf-btn-outline" id="changePhotoBtn">
-                        <i class="bi bi-upload" aria-hidden="true"></i>
-                        <span>Change Photo</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Inline Avatar Preview & Save Bar -->
-            <div class="pf-avatar-upload-bar" id="avatarUploadBar">
-                <div class="pf-avatar-file-meta">
-                    <i class="bi bi-image" aria-hidden="true"></i>
-                    <span id="avatarFileLabel">No file selected</span>
-                    <span class="pf-field-hint">(JPG, PNG, GIF, WEBP · Max 2MB)</span>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="pf-btn-outline" id="avatarCancelBtn">Cancel</button>
-                    <button type="submit" class="pf-btn-forest" id="avatarSaveBtn">
-                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                        <span>Save Photo</span>
-                    </button>
-                </div>
-            </div>
-
-            <?php if (!empty($fieldErrors['avatar']['profile_pic'])): ?>
-                <div class="pf-field-error mt-2">
-                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                    <span><?= e($fieldErrors['avatar']['profile_pic']) ?></span>
-                </div>
-            <?php endif; ?>
-            <div class="pf-field-error mt-2 d-none" id="avatarClientError"></div>
-        </form>
-    </section>
-
-        <?php require __DIR__ . '/includes/profile_account_forms.php'; ?>
-
-        <!-- Right Card: Recent Account Activity -->
-        <section class="pf-card" id="activityCard" data-search-keywords="recent account activity logs audit history login ip">
-            <div class="pf-card-header">
-                <h2 class="pf-card-title">
-                    <i class="bi bi-clock-history" aria-hidden="true"></i>
-                    <span>Recent Account Activity</span>
-                </h2>
-                <span class="pf-activity-count"><?= count($myLogs) ?> recent</span>
-            </div>
-
                     </div>
 
                     <div class="pf-identity-text">
