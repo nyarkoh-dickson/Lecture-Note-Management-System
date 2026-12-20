@@ -36,6 +36,8 @@ $topSearchPlaceholder = ($currentRole === 'student' || $isLecturerTopNav) ? 'Sea
 $topAvatarUrl = (!empty($loggedInUser['profile_picture']) && is_file(__DIR__ . '/../uploads/profiles/' . $loggedInUser['profile_picture']))
     ? $basePath . '/uploads/profiles/' . rawurlencode($loggedInUser['profile_picture'])
     : '';
+$topSearchAction = (($_SESSION['user_role'] ?? '') === 'student') ? ($basePath . '/student/notes.php') : '';
+$topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search notes, courses...' : 'Search...';
 ?>
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -113,6 +115,26 @@ $topAvatarUrl = (!empty($loggedInUser['profile_picture']) && is_file(__DIR__ . '
                                 </div>
                             <?php endif; ?>
 
+                            <!-- Pill Search Input -->
+                            <?php if ($topSearchAction !== ''): ?>
+                                <form action="<?= e($topSearchAction) ?>" method="GET" class="top-search-wrap">
+                                    <input type="search" name="search" id="global-search-input" class="top-search-input"
+                                           placeholder="<?= e($topSearchPlaceholder) ?>"
+                                           value="<?= e($_GET['search'] ?? '') ?>" autocomplete="off">
+                                    <button type="submit" class="top-search-btn" aria-label="Search">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <div class="top-search-wrap">
+                                    <input type="search" id="global-search-input" class="top-search-input"
+                                           placeholder="<?= e($topSearchPlaceholder) ?>" autocomplete="off">
+                                    <span class="top-search-btn" aria-hidden="true">
+                                        <i class="bi bi-search"></i>
+                                    </span>
+                                </div>
+                            <?php endif; ?>
+
                             <!-- Date Display -->
                             <div class="top-date-label d-none d-md-block">
                                 <?= e(date('l, j F')) ?>
@@ -130,6 +152,14 @@ $topAvatarUrl = (!empty($loggedInUser['profile_picture']) && is_file(__DIR__ . '
                                 </a>
                             <?php endif; ?>
 
+                            <!-- Hidden checkbox kept for main.js compatibility + visual button -->
+                            <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
+                            <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
+                                <i class="bi bi-moon-stars" id="theme-toggle-icon"></i>
+                            </button>
+
+
+                        <div class="top-navbar-right">
                             <!-- Hidden checkbox kept for main.js compatibility + visual button -->
                             <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
                             <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
