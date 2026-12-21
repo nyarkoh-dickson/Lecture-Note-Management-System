@@ -157,3 +157,37 @@ This portal has been built to exceed standard university project requirements by
 - **`student_courses` Table**: Pivot table mapping enrolled courses to students. Unique constraint on `(student_id, course_id)` prevents duplicates.
 - **`lecture_notes` Table**: Tracks uploaded notes. Connected via one-to-many relationship to `courses` and `users`.
 - **`activity_logs` Table**: Tracks session audits. Cascades on `user_id` removal by setting the identifier field to `NULL`, maintaining history log records without database constraint errors.
+
+## Release Forecast
+
+The release forecast estimates how many one-week iterations the team may need to complete the remaining 68 story points in the project backlog.
+
+The forecast uses three possible velocity scenarios: best case, likely case and worst case.
+
+### Release Forecast Table
+
+| Scenario | Estimated Velocity | Total Story Points | Estimated Duration |
+|---|---:|---:|---:|
+| Best Case | 20 points/week | 68 | 4 weeks |
+| Likely Case | 15 points/week | 68 | 5 weeks |
+| Worst Case | 10 points/week | 68 | 7 weeks |
+
+### Forecast Calculations
+
+- Best Case: 68 ÷ 20 = 3.4, approximately 4 iterations.
+- Likely Case: 68 ÷ 15 = 4.53, approximately 5 iterations.
+- Worst Case: 68 ÷ 10 = 6.8, approximately 7 iterations.
+
+### Assumptions
+
+1. Each iteration lasts one week.
+2. The project backlog contains 12 user stories worth 68 story points in total.
+3. The team is assumed to complete 20, 15 or 10 story points per week depending on the scenario.
+4. The velocity figures are planning assumptions, not measured historical team velocity.
+5. The forecast assumes that the backlog scope remains unchanged.
+6. The estimates are rounded up to complete weekly iterations.
+
+### Expected Release
+
+The likely scenario estimates that the team will need approximately five weeks to complete the 68 story points, assuming an average velocity of 15 story points per week.
+
